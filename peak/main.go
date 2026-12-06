@@ -74,7 +74,7 @@ func (e *Editor) await(fn func()) {
 }
 
 // Init sets up the initial editor state with the specified number of columns.
-func (e *Editor) Init(numCols int, args []string, sessionFile string) {
+func (e *Editor) Init(numCols int, args []string, sessionFile string, theme string) {
 	user, _ := os.UserHomeDir()
 	logDir := filepath.Join(user, ".peak")
 	os.MkdirAll(logDir, 0700)
@@ -91,7 +91,7 @@ func (e *Editor) Init(numCols int, args []string, sessionFile string) {
 		log.Fatalf("%+v", err)
 	}
 	s.EnableMouse()
-	e.setup(s)
+	e.setup(s, theme)
 	e.ninep.Listen()
 
 	for range max(numCols, 1) {
@@ -119,15 +119,15 @@ func (e *Editor) Init(numCols int, args []string, sessionFile string) {
 }
 
 // setup builds an empty editor on screen s: no columns yet, and the 9P
-// socket not yet listening.
-func (e *Editor) setup(s tcell.Screen) {
+// socket not yet listening. t: the user's theme
+func (e *Editor) setup(s tcell.Screen, t string) {
 	e.screen = s
 	e.w, e.h = s.Size()
 	e.redrawCh = make(chan struct{}, 1)
 	e.callCh = make(chan func(), 16)
 	e.nextWinID = 1
 	e.ninep = NewNineP(e)
-	if err := e.ApplyTheme("catppuccin_mocha"); err != nil {
+	if err := e.ApplyTheme(t); err != nil {
 		log.Printf("theme: %v", err)
 	}
 
@@ -312,10 +312,11 @@ func main() {
 	}
 	cols := flag.Int("c", 2, "number of columns")
 	load := flag.String("l", "", "session file to load at startup")
+	theme := flag.String("t", "catppuccin_mocha", "theme to load at startup")
 	flag.Parse()
 
 	e := &Editor{}
-	e.Init(*cols, flag.Args(), *load)
+	e.Init(*cols, flag.Args(), *load, *theme)
 	defer e.screen.Fini()
 	defer e.ninep.Close()
 	e.Run()
